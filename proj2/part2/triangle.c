@@ -34,7 +34,8 @@ GLuint ctm_location; // The index of the uniform variable named ctm
 // ALWAYS initialize a transformation matrix to the identity matrix
 mat4 ctm = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
 mat4 idty = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
-vec4 vrp = {220, 5, -300, 1};
+
+vec4 vrp = {220, 50, -100, 1};
 vec4 vpn = {0, 0, -1, 1};
 vec4 vup = {0, 1, 0, 0};
 mat4 proj = {

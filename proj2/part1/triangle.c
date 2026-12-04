@@ -149,7 +149,8 @@ void init(void) {
                 sizeof(vec4) * num_vertices,
                 normals);
 
-    free(normals);
+free(normals);
+
     free(positions);                                 // positions is no longer needed
     free(colors);                                    // colors is no longer needed
     

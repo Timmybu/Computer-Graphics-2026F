@@ -10,7 +10,7 @@ uniform mat4 model_view;
 uniform mat4 projection;
 uniform mat4 model;
 
-// uniform mat4 ctm;
+//uniform mat4 ctm;
 
 vec4 light_position = vec4(-220, 200, 300, 1);
 
