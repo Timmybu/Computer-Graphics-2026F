@@ -12,6 +12,12 @@ uniform vec4 specular_product[5];
 uniform int light_on[5];
 uniform int is_shadow;
 
+//flashlight
+uniform int flashlight_on;
+uniform vec4 flashlight_direction;          
+uniform float flashlight_exponent;          
+uniform vec4 flash_diffuse_product;
+
 uniform float shininess;
 uniform float attenuation_constant;
 uniform float attenuation_linear;
@@ -45,6 +51,14 @@ void main()
  
             color = color + ambient + attenuation * (diffuse + specular);
         }
+	}
+
+	// flashlight 
+	if(flashlight_on == 1) {
+		vec4 L = VV;   // the flashlight is at the eye
+		float spot = pow(max(dot(L, -flashlight_direction), 0.0), flashlight_exponent);
+		vec4 diffuse_f = max(dot(L, NN), 0.0) * flash_diffuse_product;
+		color = color + spot * diffuse_f;
 	}
 
 	color.w = 1.0;

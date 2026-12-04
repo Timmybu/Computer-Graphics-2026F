@@ -61,7 +61,11 @@ typedef enum {
     NUM_OBJECTS
 } object_name;
 
-
+// ball
+int   ball_moving = 0;                 
+vec4  ball_position = {0, 0, 0, 1};
+vec4  ball_direction = {0, 0, 0, 0};   
+float ball_speed = 0.05;               
 
 material materials[NUM_OBJECTS] = {
     /* LEFT_WALL   */ {{0.79, 0.70, 0.53, 1.0}, {0.79, 0.70, 0.53, 1.0}, {0.0, 0.0, 0.0, 1.0},   1.0},
@@ -81,6 +85,7 @@ int table_index;
 int left_chair_index;
 int right_chair_index;
 int light_bulb_index;
+int ball_index;
 
 int obj_start[NUM_OBJECTS];
 int obj_count[NUM_OBJECTS];
@@ -93,6 +98,14 @@ vec4 light_ambient[NUM_LIGHTS]  = {{0.3, 0.3, 0.3, 1}, {0.3, 0.3, 0.3, 1}, {0.3,
 vec4 light_diffuse[NUM_LIGHTS]  = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1.0, 0.45, 0.09, 1}};                   
 vec4 light_specular[NUM_LIGHTS] = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1.0, 0.45, 0.09, 1}};
 int  light_on[NUM_LIGHTS]       = {1, 1, 1, 1, 0};                          
+
+// flashlight 
+int   flashlight_on = 0;
+vec4  flashlight_direction = {0, 0, -1, 0};   
+float flashlight_exponent  = 1000;            // higher = more narrow
+vec4  flashlight_diffuse   = {1, 1, 1, 1};
+vec4  flashlight_specular  = {1, 1, 1, 1};
+int   right_button_down = 0;
 
 GLfloat attenuation_constant  = 0.25;
 GLfloat attenuation_linear    = 0.0;
@@ -117,11 +130,19 @@ GLuint shininess_location;
 GLuint attenuation_constant_location;
 GLuint attenuation_linear_location;
 GLuint attenuation_quadratic_location;
+// flashlight
+GLuint flashlight_on_location;
+GLuint flashlight_direction_location; 
+GLuint flashlight_exponent_location;
+GLuint flash_diffuse_product_location; 
 
 GLfloat degree = 0.0;     // The current degree
 int is_animating = 0;     // Whether the program is currently animating
 
 
+//func declarations
+void set_flashlight(int x, int y);
+void throw_ball(int x, int y);
 
 int add_square(vec4 *positions, vec4 *normals, int idx, vec4 A, vec4 B, vec4 C, vec4 D) {    // normal
     vec4 N = v4_norm(v4_cross(v4_sub(B, A), v4_sub(C, A)));
@@ -227,6 +248,10 @@ void init(void) {
     idx = add_sphere(positions, normals, idx, bulb_start, 0.05);
     light_bulb_index = idx;
  
+    // ball
+    idx = add_sphere(positions, normals, idx, (vec4){0, 0, 0, 1}, 0.1);
+    ball_index = idx;
+
     num_vertices = idx;
 
     GLuint program = initShader("vshader.glsl", "fshader.glsl");
@@ -303,6 +328,10 @@ void init(void) {
     attenuation_constant_location  = glGetUniformLocation(program, "attenuation_constant");
     attenuation_linear_location    = glGetUniformLocation(program, "attenuation_linear");
     attenuation_quadratic_location = glGetUniformLocation(program, "attenuation_quadratic");          
+    flashlight_on_location          = glGetUniformLocation(program, "flashlight_on");
+    flashlight_direction_location   = glGetUniformLocation(program, "flashlight_direction");
+    flashlight_exponent_location    = glGetUniformLocation(program, "flashlight_exponent");
+    flash_diffuse_product_location  = glGetUniformLocation(program, "flash_diffuse_product");
 
     if(ambient_product_location == -1 || diffuse_product_location == -1 ||
        specular_product_location == -1 || light_position_location == -1 ||
@@ -328,6 +357,10 @@ void draw_object(int o, int first, int last) {
         diffuse_product[i]  = v4_mul(diffuse_scale  * diffuse_on, v4_product(light_diffuse[i],  materials[o].reflect_diffuse));
         specular_product[i] = v4_mul(specular_scale * specular_on, v4_product(light_specular[i], materials[o].reflect_specular));
     }
+
+    // flashlight
+    vec4 flash_diffuse_product  = v4_mul(diffuse_scale  * diffuse_on, v4_product(flashlight_diffuse,  materials[o].reflect_diffuse));
+    glUniform4fv(flash_diffuse_product_location,  1, (GLfloat *) &flash_diffuse_product);
 
     glUniform4fv(ambient_product_location,  NUM_LIGHTS, (GLfloat *) ambient_product);
     glUniform4fv(diffuse_product_location,  NUM_LIGHTS, (GLfloat *) diffuse_product);
@@ -360,7 +393,7 @@ void display(void) {
     };
 
 
-    mat4 model_view = mat_mul(rot, mat_mul(mat_translate(-vrp.x, -vrp.y, -vrp.z), ctm));    
+    model_view = mat_mul(rot, mat_mul(mat_translate(-vrp.x, -vrp.y, -vrp.z), ctm));    
     mat4 proj = fustrum(left, right, bottom, top, near, far);
     // mat4 proj = idty;
 
@@ -385,6 +418,10 @@ void display(void) {
     glUniform1f(attenuation_constant_location,  attenuation_constant);
     glUniform1f(attenuation_linear_location,    attenuation_linear);
     glUniform1f(attenuation_quadratic_location, attenuation_quadratic);
+    // flashlight 
+    glUniform1i(flashlight_on_location, flashlight_on);
+    glUniform4fv(flashlight_direction_location, 1, (GLfloat *) &flashlight_direction);
+    glUniform1f(flashlight_exponent_location, flashlight_exponent);
 
     glUniform1i(is_shadow_location, 0);
 
@@ -404,6 +441,13 @@ void display(void) {
     glUniformMatrix4fv(ctm_location, 1, GL_FALSE, (GLfloat *) &bulb_ctm);
     draw_object(LIGHT_BULB,  right_chair_index, light_bulb_index);
 
+    // ball
+    if (ball_moving) {
+        mat4 ball_ctm = mat_translate(ball_position.x, ball_position.y, ball_position.z);
+        glUniformMatrix4fv(ctm_location, 1, GL_FALSE, (GLfloat *) &ball_ctm);
+        draw_object(BALL, light_bulb_index, ball_index);
+    }
+
     // Shadows of the table and chairs
     if (light_on[BULB]) {
         glUniform1i(is_shadow_location, 1);
@@ -416,6 +460,8 @@ void display(void) {
         glUniform1i(is_shadow_location, 0);
     }
 
+
+    
     // reset
     glUniformMatrix4fv(ctm_location, 1, GL_FALSE, (GLfloat *) &idty);
 
@@ -438,6 +484,8 @@ void keyboard(unsigned char key, int mousex, int mousey) {
     else if(key == 'a') { ambient_on  = 1 - ambient_on;  }
     else if(key == 'd') { diffuse_on  = 1 - diffuse_on;  }
     else if(key == 's') { specular_on = 1 - specular_on; }
+    else if(key == 'f') { flashlight_on = 1 - flashlight_on; }
+    else if(key == '.') { throw_ball(mousex, mousey); }
     glutPostRedisplay();        // Redraw the whole scene
 }
 
@@ -452,8 +500,52 @@ void special(int key, int x, int y) {
     glutPostRedisplay();
 }
 
+void set_flashlight(int x, int y) {
+    // 1. window coordinates to opengl coords 
+    float mx = ((float)x - 256.0f) / 256.0f;
+    float my = (256.0f - (float)y) / 256.0f;
+
+    // 2. (from tuesday lecture)
+    vec4 p = {mx, my, 1.0, 1.0};
+    mat4 proj = fustrum(left, right, bottom, top, near, far);
+    p = mat_v4_mul(mat_inv(proj), p);
+
+    // 3.
+    p = v4_mul(1.0 / p.w, p);
+
+    // 4. 
+    p.w = 0.0;
+    flashlight_direction = v4_norm(p);
+    glutPostRedisplay();
+}
+
+// THROW BALL INTO SCENE
+void throw_ball(int x, int y) {
+    // SAME/SIMILAR STEPS AS FLASHLIGHT
+    float mx = ((float)x - 256.0f) / 256.0f;
+    float my = (256.0f - (float)y) / 256.0f;
+    vec4 p = {mx, my, 0.0, 1.0};
+    mat4 proj = fustrum(left, right, bottom, top, near, far);
+    p = mat_v4_mul(mat_inv(proj), p);
+    p = v4_mul(1.0 / p.w, p);
+
+    // Eye frame -> world frame: undo the model view
+    mat4 inv_model_view = mat_inv(model_view);
+    ball_position  = mat_v4_mul(inv_model_view, p);
+    p.w = 0.0;
+    ball_direction = v4_norm(mat_v4_mul(inv_model_view, p));
+
+    ball_moving = 1;     // a new throw replaces any ball already flying
+    glutPostRedisplay();
+}
+
 vec4 prev = {0,0,0,0};
 void motion(int x, int y) {
+    // flashlight
+    if(right_button_down) {
+        set_flashlight(x, y);
+        return;
+    }
     // convert the 0-512 window into -256-256 with center (0,0)
     float mx = (((float)x - 256.0f)/256.0f);
     float my = ((256.0f - (float)y)/256.0f);
@@ -473,7 +565,7 @@ void motion(int x, int y) {
         prev = cur;
         return;
     }
-   
+
     // CALCULATE rotation matrix
     // R = Rx(−θx) Ry(θy) Rz(θ) Ry(−θy) Rx(θx)
     vec4 u = v4_cross(prev, cur);   // "u is the cross prodcut of two vectors"
@@ -497,6 +589,8 @@ void motion(int x, int y) {
     prev = cur;
 }
 
+
+
 void mouse(int button, int state, int x, int y) {
     float s;
     if(button == 0) {
@@ -517,12 +611,20 @@ void mouse(int button, int state, int x, int y) {
         bottom= bottom * s;
         top = top* s;
     }
-
+    else if(button == 2 && state == GLUT_DOWN) {    // right button pressed
+        right_button_down = 1;
+        set_flashlight(x, y);                  // aim at the click right away
+    }
+    else if(button == 2 && state == GLUT_UP) {      // right button released
+        right_button_down = 0;
+    }
 
 }
 
 void idle(void) {
-        
+    if (ball_moving) {
+        ball_position = v4_add(ball_position, v4_mul(ball_speed, ball_direction));
+    }
         
         glutPostRedisplay();
     // }
@@ -542,7 +644,7 @@ void usage(void) {
     printf("  Ambient light on/off : a\n");
     printf("  Diffuse light on/off : d\n");
     printf("  Specular light on/off: s\n");
-    printf("  Throw a ball         : middle mouse button\n");
+    printf("  Throw a ball         : '.' (period)\n");
     printf("  Exit/quit the program: q\n");
 }
 
