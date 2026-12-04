@@ -17,8 +17,8 @@
 #define ROUNDNESS 20
 #define SIZE (float)0.5
 #define PI 3.14159265359
-#define NUM_LIGHTS 4
-
+#define NUM_LIGHTS 5
+#define BULB 4
 int num_vertices;    // The number of vertices
 int first_index;     // The first index to draw
 int stl_index;
@@ -69,7 +69,7 @@ material materials[NUM_OBJECTS] = {
     /* FLOOR       */ {{0.76, 0.78, 0.80, 1.0}, {0.76, 0.78, 0.80, 1.0}, {0.0, 0.0, 0.0, 1.0},   1.0},
     /* TABLE       */ {{0.0,  1.0,  0.0,  1.0}, {0.0,  1.0,  0.0,  1.0}, {1.0, 1.0, 1.0, 1.0}, 500.0},
     /* LEFT_CHAIR  */ {{0.0,  0.0,  1.0,  1.0}, {0.0,  0.0,  1.0,  1.0}, {1.0, 1.0, 1.0, 1.0}, 100.0},
-    /* RIGHT_CHAIR */ {{0.0,  0.0,  1.0,  1.0}, {0.0,  0.0,  1.0,  1.0}, {1.0, 1.0, 1.0, 1.0}, 100.0},
+    /* RIGHT_CHAIR */ {{0.0,  0.0,  1.0,  1.0}, {0.0,  0.0,  1.0,  1.0}, {1.0, 1.0, 0.0, 1.0}, 100.0},
     /* LIGHT_BULB  */ {{1.0,  0.45, 0.09, 1.0}, {1.0,  0.45, 0.09, 1.0}, {1.0, 1.0, 1.0, 1.0}, 100.0},
     /* BALL        */ {{1.0,  0.0,  0.0,  1.0}, {1.0,  0.0,  0.0,  1.0}, {1.0, 1.0, 1.0, 1.0}, 100.0},
 };
@@ -85,11 +85,14 @@ int light_bulb_index;
 int obj_start[NUM_OBJECTS];
 int obj_count[NUM_OBJECTS];
 
-vec4 light_position[NUM_LIGHTS] = {{1, 3, 1, 1}, {3, 3, 1, 1}, {1, 3, 3, 1}, {3, 3, 3, 1}};
-vec4 light_ambient[NUM_LIGHTS]  = {{0.3, 0.3, 0.3, 1}, {0.3, 0.3, 0.3, 1}, {0.3, 0.3, 0.3, 1}, {0.3, 0.3, 0.3, 1}};
-vec4 light_diffuse[NUM_LIGHTS]  = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
-vec4 light_specular[NUM_LIGHTS] = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
-int  light_on[NUM_LIGHTS]       = {1, 1, 1, 1};   // all on at the starting 
+vec4 bulb_start = {0.5, 1.4, 0.5, 1};
+
+
+vec4 light_position[NUM_LIGHTS] = {{1, 3, 1, 1}, {3, 3, 1, 1}, {1, 3, 3, 1}, {3, 3, 3, 1}, {0.5, 1.4, 0.5, 1}};                     
+vec4 light_ambient[NUM_LIGHTS]  = {{0.3, 0.3, 0.3, 1}, {0.3, 0.3, 0.3, 1}, {0.3, 0.3, 0.3, 1}, {0.3, 0.3, 0.3, 1}, {0.25, 0.11, 0.02, 1}};                  
+vec4 light_diffuse[NUM_LIGHTS]  = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1.0, 0.45, 0.09, 1}};                   
+vec4 light_specular[NUM_LIGHTS] = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1.0, 0.45, 0.09, 1}};
+int  light_on[NUM_LIGHTS]       = {1, 1, 1, 1, 0};                          
 
 GLfloat attenuation_constant  = 0.25;
 GLfloat attenuation_linear    = 0.0;
@@ -109,6 +112,7 @@ GLuint diffuse_product_location;
 GLuint specular_product_location;
 GLuint light_position_location;
 GLuint light_on_location;
+GLuint is_shadow_location;
 GLuint shininess_location;
 GLuint attenuation_constant_location;
 GLuint attenuation_linear_location;
@@ -220,7 +224,7 @@ void init(void) {
     right_chair_index = idx;
  
     // light bulb
-    idx = add_sphere(positions, normals, idx, (vec4){0.5, 1.4, 0.5, 1}, 0.05);
+    idx = add_sphere(positions, normals, idx, bulb_start, 0.05);
     light_bulb_index = idx;
  
     num_vertices = idx;
@@ -287,12 +291,14 @@ void init(void) {
 
     model_view_location = glGetUniformLocation(program, "model_view");
     projection_location = glGetUniformLocation(program, "projection");
+    ctm_location = glGetUniformLocation(program, "ctm");
 
     ambient_product_location  = glGetUniformLocation(program, "ambient_product");
     diffuse_product_location  = glGetUniformLocation(program, "diffuse_product");
     specular_product_location = glGetUniformLocation(program, "specular_product");
     light_position_location   = glGetUniformLocation(program, "light_position");
     light_on_location         = glGetUniformLocation(program, "light_on");
+    is_shadow_location = glGetUniformLocation(program, "is_shadow");
     shininess_location        = glGetUniformLocation(program, "shininess");
     attenuation_constant_location  = glGetUniformLocation(program, "attenuation_constant");
     attenuation_linear_location    = glGetUniformLocation(program, "attenuation_linear");
@@ -300,7 +306,7 @@ void init(void) {
 
     if(ambient_product_location == -1 || diffuse_product_location == -1 ||
        specular_product_location == -1 || light_position_location == -1 ||
-       light_on_location == -1 || shininess_location == -1)
+       light_on_location == -1 || shininess_location == -1 || is_shadow_location == -1)
 	printf("[WARNING] A lighting uniform was not found in the shaders.\n");    
 
     glEnable(GL_DEPTH_TEST);                         // Enable hidden surface removal
@@ -318,7 +324,7 @@ void draw_object(int o, int first, int last) {
     vec4 specular_product[NUM_LIGHTS];
 
     for (int i = 0; i < NUM_LIGHTS; i++) {
-        ambient_product[i]  = v4_mul(ambient_scale  * ambient_on, v4_product(light_ambient[i],  materials[o].reflect_ambient));
+        ambient_product[i]  = v4_mul(ambient_scale  * ambient_on, v4_product(light_ambient[i],  materials[o].reflect_ambient)); 
         diffuse_product[i]  = v4_mul(diffuse_scale  * diffuse_on, v4_product(light_diffuse[i],  materials[o].reflect_diffuse));
         specular_product[i] = v4_mul(specular_scale * specular_on, v4_product(light_specular[i], materials[o].reflect_specular));
     }
@@ -380,6 +386,9 @@ void display(void) {
     glUniform1f(attenuation_linear_location,    attenuation_linear);
     glUniform1f(attenuation_quadratic_location, attenuation_quadratic);
 
+    glUniform1i(is_shadow_location, 0);
+
+    glUniformMatrix4fv(ctm_location, 1, GL_FALSE, (GLfloat *) &idty);
     // draw the objects separately
     draw_object(LEFT_WALL,   0,                 left_wall_index);
     draw_object(RIGHT_WALL,  left_wall_index,   right_wall_index);
@@ -387,13 +396,28 @@ void display(void) {
     draw_object(TABLE,       floor_index,       table_index);
     draw_object(LEFT_CHAIR,  table_index,       left_chair_index);
     draw_object(RIGHT_CHAIR, left_chair_index,  right_chair_index);
+
+    // moving the bulb (do this separately from static objects)
+    mat4 bulb_ctm = mat_translate(light_position[BULB].x - bulb_start.x,
+                                  light_position[BULB].y - bulb_start.y,
+                                  light_position[BULB].z - bulb_start.z);
+    glUniformMatrix4fv(ctm_location, 1, GL_FALSE, (GLfloat *) &bulb_ctm);
     draw_object(LIGHT_BULB,  right_chair_index, light_bulb_index);
-    // TODO: Ball
 
+    // Shadows of the table and chairs
+    if (light_on[BULB]) {
+        glUniform1i(is_shadow_location, 1);
+        glUniformMatrix4fv(ctm_location, 1, GL_FALSE, (GLfloat *) &idty);
 
-    // glDrawArrays(GL_TRIANGLES,                       // Type of primitive mode to draw
-	// 	 first_index,                        // The first index
-	// 	 num_vertices);                      // The number of vertices to draw
+            draw_object(TABLE, floor_index, table_index);
+            draw_object(LEFT_CHAIR,  table_index,      left_chair_index);
+            draw_object(RIGHT_CHAIR, left_chair_index, right_chair_index);
+
+        glUniform1i(is_shadow_location, 0);
+    }
+
+    // reset
+    glUniformMatrix4fv(ctm_location, 1, GL_FALSE, (GLfloat *) &idty);
 
     glutSwapBuffers();                               // Swap the drawing buffer with the display buffer
 }
@@ -406,11 +430,26 @@ void keyboard(unsigned char key, int mousex, int mousey) {
     	glutLeaveMainLoop();    // Terminate the main loop (to exit the program)
 #endif
     }        
+    else if(key == '1') { light_on[0] = 1 - light_on[0]; } 
+    else if(key == '2') { light_on[1] = 1 - light_on[1]; }   
+    else if(key == '3') { light_on[2] = 1 - light_on[2]; }   
+    else if(key == '4') { light_on[3] = 1 - light_on[3]; }  
+    else if(key == '5') { light_on[BULB] = 1 - light_on[BULB]; }
+    else if(key == 'a') { ambient_on  = 1 - ambient_on;  }
+    else if(key == 'd') { diffuse_on  = 1 - diffuse_on;  }
+    else if(key == 's') { specular_on = 1 - specular_on; }
     glutPostRedisplay();        // Redraw the whole scene
 }
 
 void special(int key, int x, int y) {
-    // glutPostRedisplay();
+    float step = 0.1;
+    if(key == GLUT_KEY_RIGHT)          light_position[BULB].x += step;   
+    else if(key == GLUT_KEY_LEFT)      light_position[BULB].x -= step;   
+    else if(key == GLUT_KEY_DOWN)      light_position[BULB].z += step; 
+    else if(key == GLUT_KEY_UP)        light_position[BULB].z -= step;  
+    else if(key == GLUT_KEY_PAGE_UP)   light_position[BULB].y += step;   
+    else if(key == GLUT_KEY_PAGE_DOWN) light_position[BULB].y -= step;  
+    glutPostRedisplay();
 }
 
 vec4 prev = {0,0,0,0};
@@ -463,13 +502,20 @@ void mouse(int button, int state, int x, int y) {
     if(button == 0) {
         prev.w=0;
     }
+
     if(button == 4) { // UP - ZOOM IN
-        s = 1.02;
-        ctm = mat_mul(ctm, mat_scale(s,s,s));
+        s = 1/1.05;
+        left = left * s;
+        right= right* s;
+        bottom= bottom * s;
+        top = top* s;
     }
     else if(button == 3) { // DOWN - ZOOM OUT
-        float s = 1/1.02;
-        ctm = mat_mul(ctm, mat_scale(s,s,s));
+        s = 1.05;
+        left = left * s;
+        right= right* s;
+        bottom= bottom * s;
+        top = top* s;
     }
 
 

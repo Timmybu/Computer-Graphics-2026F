@@ -2,14 +2,15 @@
 
 varying vec4 N;
 varying vec4 position;
-varying vec4 L_position[4];
+varying vec4 L_position[5];
 
-uniform vec4 ambient_product[4]; 
-uniform vec4 diffuse_product[4];
-uniform vec4 specular_product[4];
+uniform vec4 ambient_product[5]; 
+uniform vec4 diffuse_product[5];
+uniform vec4 specular_product[5];
 
 // used for turning off specific lights
-uniform int light_on[4];
+uniform int light_on[5];
+uniform int is_shadow;
 
 uniform float shininess;
 uniform float attenuation_constant;
@@ -27,7 +28,7 @@ void main()
     vec4 color = vec4(0.0, 0.0, 0.0, 0.0);
 	float count = 0.0;
 
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 5; i++) {
 		if (light_on[i] == 1) {
             vec4 L_temp = L_position[i] - position;
             vec4 L = normalize(L_temp);
@@ -47,5 +48,8 @@ void main()
 	}
 
 	color.w = 1.0;
+		if (is_shadow == 1){
+			color = vec4(0.0, 0.0, 0.0, 1.0);   //black shadows
+		}
 	gl_FragColor = color;
 }
