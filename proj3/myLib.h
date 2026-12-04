@@ -35,6 +35,8 @@ float v4_dot(vec4 v1, vec4 v2);
 
 vec4 v4_cross(vec4 v1, vec4 v2);
 
+vec4 v4_product(vec4 u, vec4 v);
+
 void mat_print(mat4 m);
 
 mat4 mat_scalar_mul(float s, mat4 m);

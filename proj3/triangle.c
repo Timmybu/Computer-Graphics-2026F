@@ -74,6 +74,14 @@ material materials[NUM_OBJECTS] = {
     /* BALL        */ {{1.0,  0.0,  0.0,  1.0}, {1.0,  0.0,  0.0,  1.0}, {1.0, 1.0, 1.0, 1.0}, 100.0},
 };
 
+int left_wall_index;
+int right_wall_index;
+int floor_index;
+int table_index;
+int left_chair_index;
+int right_chair_index;
+int light_bulb_index;
+
 int obj_start[NUM_OBJECTS];
 int obj_count[NUM_OBJECTS];
 
@@ -180,25 +188,32 @@ void init(void) {
     int idx = 0;
     // left wall
     idx = add_square(positions, normals, idx, (vec4){0,0,4,1}, (vec4){0,0,0,1}, (vec4){0,3,0,1}, (vec4){0,3,4,1});
-
+    left_wall_index = idx;
+ 
     // right wall
     idx = add_square(positions, normals, idx, (vec4){0,0,0,1}, (vec4){4,0,0,1}, (vec4){4,3,0,1}, (vec4){0,3,0,1});
-
+    right_wall_index = idx;
+ 
     // floor
     idx = add_square(positions, normals, idx, (vec4){0,0,4,1}, (vec4){4,0,4,1}, (vec4){4,0,0,1}, (vec4){0,0,0,1});
-
+    floor_index = idx;
+ 
     // table
     idx = add_square(positions, normals, idx, (vec4){0,1,1,1}, (vec4){1,1,1,1}, (vec4){1,1,0,1}, (vec4){0,1,0,1});
-
+    table_index = idx;
+ 
     // left chair
     idx = add_sphere(positions, normals, idx, (vec4){0.5, 0.4, 1.5, 1}, 0.4);
-
+    left_chair_index = idx;
+ 
     // right chair
     idx = add_sphere(positions, normals, idx, (vec4){1.5, 0.4, 0.5, 1}, 0.4);
-
+    right_chair_index = idx;
+ 
     // light bulb
     idx = add_sphere(positions, normals, idx, (vec4){0.5, 1.4, 0.5, 1}, 0.05);
-
+    light_bulb_index = idx;
+ 
     num_vertices = idx;
 
     GLuint program = initShader("vshader.glsl", "fshader.glsl");
@@ -287,6 +302,29 @@ void init(void) {
     glPolygonMode(GL_BACK, GL_LINE);                 // Draw a back face with just lines
 }
 
+void draw_object(int o, int first, int last) {
+    // multipy for every light against this object's material
+    vec4 ambient_product[NUM_LIGHTS]; 
+    vec4 diffuse_product[NUM_LIGHTS];
+    vec4 specular_product[NUM_LIGHTS];
+
+    for (int i = 0; i < NUM_LIGHTS; i++) {
+        ambient_product[i]  = v4_product(light_ambient[i],  materials[o].reflect_ambient);
+        diffuse_product[i]  = v4_product(light_diffuse[i],  materials[o].reflect_diffuse);
+        specular_product[i] = v4_product(light_specular[i], materials[o].reflect_specular);
+    }
+
+    glUniform4fv(ambient_product_location,  NUM_LIGHTS, (GLfloat *) ambient_product);
+    glUniform4fv(diffuse_product_location,  NUM_LIGHTS, (GLfloat *) diffuse_product);
+    glUniform4fv(specular_product_location, NUM_LIGHTS, (GLfloat *) specular_product);
+    glUniform1f(shininess_location, materials[o].shininess);
+
+    glDrawArrays(GL_TRIANGLES,   // Type of primitive mode to draw
+                 first,          // The first index
+                 last - first);  // The number of vertices to draw
+}
+
+
 void display(void) {
     glClear(GL_COLOR_BUFFER_BIT |                    // Clear the color buffer
 	    GL_DEPTH_BUFFER_BIT);                    // Clear the depth buffer
@@ -325,11 +363,28 @@ void display(void) {
 		       1,                            // The number of components to be sent (1 matrix)
 		       GL_FALSE,                     // Do not transpose
 		       (GLfloat *) &proj);             // The data to be sent
-    
 
-    glDrawArrays(GL_TRIANGLES,                       // Type of primitive mode to draw
-		 first_index,                        // The first index
-		 num_vertices);                      // The number of vertices to draw
+    // send light (what does this segment do?? send these values into the GPU?)
+    glUniform4fv(light_position_location, NUM_LIGHTS, (GLfloat *) light_position);
+    glUniform1iv(light_on_location, NUM_LIGHTS, (GLint *) light_on);
+    glUniform1f(attenuation_constant_location,  attenuation_constant);
+    glUniform1f(attenuation_linear_location,    attenuation_linear);
+    glUniform1f(attenuation_quadratic_location, attenuation_quadratic);
+
+    // draw the objects separately
+    draw_object(LEFT_WALL,   0,                 left_wall_index);
+    draw_object(RIGHT_WALL,  left_wall_index,   right_wall_index);
+    draw_object(FLOOR,       right_wall_index,  floor_index);
+    draw_object(TABLE,       floor_index,       table_index);
+    draw_object(LEFT_CHAIR,  table_index,       left_chair_index);
+    draw_object(RIGHT_CHAIR, left_chair_index,  right_chair_index);
+    draw_object(LIGHT_BULB,  right_chair_index, light_bulb_index);
+    // TODO: Ball
+
+
+    // glDrawArrays(GL_TRIANGLES,                       // Type of primitive mode to draw
+	// 	 first_index,                        // The first index
+	// 	 num_vertices);                      // The number of vertices to draw
 
     glutSwapBuffers();                               // Swap the drawing buffer with the display buffer
 }
@@ -443,7 +498,7 @@ int main(int argc, char **argv) {
 			GLUT_DEPTH);        // Allow depth
     glutInitWindowSize(512, 512);           // Width and height of the window in number of pixels
     glutInitWindowPosition(100,100);        // The position from the top-left corner
-    glutCreateWindow("Project 2");           // The name of the window
+    glutCreateWindow("Project 3");           // The name of the window
 #ifndef __APPLE__                           // If running on a non-mac OS
     glewInit();
 #endif                                      // End if

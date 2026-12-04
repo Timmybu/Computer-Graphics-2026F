@@ -88,6 +88,17 @@ vec4 v4_cross(vec4 v1, vec4 v2) {
     return cross_prod;
 }
 
+// for calculating element-wise product
+vec4 v4_product(vec4 u, vec4 v) {
+    vec4 result = {
+        u.x * v.x,
+        u.y * v.y,
+        u.z * v.z,
+        u.w * v.w
+    };
+    return result;
+}
+
 /*
 
 ---- Matrix Operations ----
