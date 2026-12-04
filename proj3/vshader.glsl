@@ -8,14 +8,16 @@ attribute vec4 vNormal;
 
 uniform mat4 model_view;
 uniform mat4 projection;
+uniform vec4 light_position[4];
 // uniform mat4 model;
 
 //uniform mat4 ctm;
 
 // vec4 light_position = vec4(5, 10, 5, 1);
 
-varying vec4 position;
 varying vec4 N;
+varying vec4 position;
+varying vec4 L_position[4];
 
 void main()
 {
@@ -35,4 +37,9 @@ void main()
     // color = vColor * max(dot(L,N), 0);
 
     gl_Position =  projection * position;
+
+    // once per light
+    for (int i = 0; i < 4; i++) {
+        L_position[i] = model_view * light_position[i];
+    }
 }

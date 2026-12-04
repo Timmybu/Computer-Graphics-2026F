@@ -91,9 +91,18 @@ vec4 light_diffuse[NUM_LIGHTS]  = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1,
 vec4 light_specular[NUM_LIGHTS] = {{1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}, {1, 1, 1, 1}};
 int  light_on[NUM_LIGHTS]       = {1, 1, 1, 1};   // all on at the starting 
 
-GLfloat attenuation_constant  = 1.0;
+GLfloat attenuation_constant  = 0.25;
 GLfloat attenuation_linear    = 0.0;
-GLfloat attenuation_quadratic = 0.0;
+GLfloat attenuation_quadratic = 1.0;
+
+GLfloat ambient_scale  = 0.3;
+GLfloat diffuse_scale  = 0.75;
+GLfloat specular_scale = 1.0;
+
+// toggles
+int ambient_on  = 1;
+int diffuse_on  = 1;
+int specular_on = 1;
 
 GLuint ambient_product_location;
 GLuint diffuse_product_location;
@@ -309,9 +318,9 @@ void draw_object(int o, int first, int last) {
     vec4 specular_product[NUM_LIGHTS];
 
     for (int i = 0; i < NUM_LIGHTS; i++) {
-        ambient_product[i]  = v4_product(light_ambient[i],  materials[o].reflect_ambient);
-        diffuse_product[i]  = v4_product(light_diffuse[i],  materials[o].reflect_diffuse);
-        specular_product[i] = v4_product(light_specular[i], materials[o].reflect_specular);
+        ambient_product[i]  = v4_mul(ambient_scale  * ambient_on, v4_product(light_ambient[i],  materials[o].reflect_ambient));
+        diffuse_product[i]  = v4_mul(diffuse_scale  * diffuse_on, v4_product(light_diffuse[i],  materials[o].reflect_diffuse));
+        specular_product[i] = v4_mul(specular_scale * specular_on, v4_product(light_specular[i], materials[o].reflect_specular));
     }
 
     glUniform4fv(ambient_product_location,  NUM_LIGHTS, (GLfloat *) ambient_product);
